@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Reef Raid</title>
+<meta name="description" content="Flip fish into your tank or raid someone else's. Guess the color from the card back.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Reef Raid">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#EEF1F6">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<style>
+:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+[hidden]{display:none!important}
+:root{
+  --bg:#EEF1F6; --surface:#FFFFFF; --surface2:#F4F6FA; --ink:#16203A; --muted:#5A6678; --line:#CBD3DF;
+  --accent:var(--brand); --accent-ink:#FFFFFF; --good:#1D8A66; --bad:#C43A2C; --warn:#9A6A12; --focus:#1F6FEB;
+  --font-display:ui-rounded,"SF Pro Rounded","Arial Rounded MT Bold","Trebuchet MS","Segoe UI",sans-serif;
+  --font-body:-apple-system,system-ui,"Segoe UI",Helvetica,Arial,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0F141E; --surface:#1A2230; --surface2:#222C3D; --ink:#ECF0F6; --muted:#A4AEBE; --line:#33405A;
+    --good:#45C294; --bad:#F27362; --warn:#E0B04F; --focus:#7AB4FF; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0F141E; --surface:#1A2230; --surface2:#222C3D; --ink:#ECF0F6; --muted:#A4AEBE; --line:#33405A;
+  --good:#45C294; --bad:#F27362; --warn:#E0B04F; --focus:#7AB4FF; color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font-body);-webkit-text-size-adjust:100%}
+body{min-height:100vh;min-height:100dvh}
+button{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.app{max-width:640px;margin:0 auto;padding:10px 14px 28px;display:flex;flex-direction:column;gap:12px}
+.bar{display:flex;align-items:center;gap:8px;position:sticky;top:0;z-index:5;background:var(--bg);padding:6px 0}
+.bar h1{font-family:var(--font-display);font-size:22px;margin:0;flex:1}
+.icon-btn{border:2px solid var(--line);background:var(--surface);border-radius:12px;min-width:44px;min-height:44px;padding:0 12px;font-weight:700;cursor:pointer}
+.card{background:var(--surface);border:2px solid var(--line);border-radius:18px;padding:14px}
+.big{font-family:var(--font-display);font-size:clamp(20px,5.6vw,28px);font-weight:800;line-height:1.2;margin:0}
+.muted{color:var(--muted)} p{margin:0}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:52px;padding:10px 18px;border-radius:14px;border:2px solid var(--line);background:var(--surface);font-weight:800;font-size:18px;cursor:pointer;touch-action:manipulation}
+.btn.go{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.wide{width:100%}
+.btn:disabled{opacity:.45;cursor:default}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.row > .btn{flex:1}
+.seg{display:flex;border:2px solid var(--line);border-radius:14px;overflow:hidden;background:var(--surface)}
+.seg button{flex:1;min-height:48px;border:0;background:none;font-weight:700;cursor:pointer;padding:6px 4px;font-size:15px}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+label.field{display:flex;flex-direction:column;gap:6px;font-weight:700}
+.prow{display:flex;gap:8px;align-items:center}
+.prow input{flex:1;min-width:0;min-height:48px;border-radius:12px;border:2px solid var(--line);background:var(--surface);padding:0 12px;font-size:18px;color:var(--ink)}
+.dot{display:inline-block;vertical-align:middle;width:16px;height:16px;border-radius:50%;flex:none;background:var(--c);border:2px solid #0003}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:3px 10px;background:var(--surface2);border:1px solid var(--line);font-weight:700;font-size:14px}
+.scores{display:flex;gap:6px;flex-wrap:wrap}
+.scores .chip.cur{outline:3px solid var(--accent)}
+.pass{min-height:70vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center}
+.pass .who{font-family:var(--font-display);font-size:clamp(30px,9vw,46px);font-weight:900}
+dialog{border:0;border-radius:20px;padding:0;max-width:min(560px,94vw);background:var(--surface);color:var(--ink)}
+dialog::backdrop{background:#0008}
+.sheet{padding:18px;display:flex;flex-direction:column;gap:10px}
+.sheet h2{margin:0;font-family:var(--font-display)}
+.sheet ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;line-height:1.35}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+table.res{width:100%;border-collapse:collapse} table.res th,table.res td{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line)}
+.hero{font-family:var(--font-display);font-size:clamp(34px,11vw,54px);font-weight:900;margin:10px 0 0;text-align:center}
+.tag{text-align:center;color:var(--muted);font-weight:700}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+/* iPad and other big screens: a wider column, and everything a bit larger */
+@media (min-width:700px){
+  .app{max-width:860px;padding:16px 24px 36px}
+  body:not(.canvas-game) .app{zoom:1.15}
+}
+@media (min-width:1100px){ body:not(.canvas-game) .app{zoom:1.3} }
+
+:root{--brand:#0E6BA8}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--brand:#3BA6E8;--accent-ink:#032033}}
+:root[data-theme="dark"]{--brand:#3BA6E8;--accent-ink:#032033}
+.topcard{display:flex;flex-direction:column;gap:8px;align-items:center;text-align:center}
+.back{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.fish{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:6px 12px;font-weight:800;background:var(--c);color:var(--k)}
+.fish b{font-size:16px}
+.fish.sm{padding:3px 9px;font-size:14px}
+.tank{display:flex;flex-direction:column;gap:8px}
+.tanks{display:flex;flex-direction:column;gap:12px}
+.tank.cur{outline:3px solid var(--accent);outline-offset:2px}
+.tank .hd{display:flex;align-items:center;gap:8px;font-weight:800}
+.tank .hd .sc{margin-left:auto;color:var(--muted);font-weight:700}
+.tank .fishes{display:flex;gap:6px;flex-wrap:wrap;min-height:30px}
+.tank .empty{color:var(--muted)}
+.flipres{font-size:18px;font-weight:800;text-align:center}
+@media (min-width:700px){.tanks{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}}
+
+</style>
+</head>
+<body class="">
+<main id="app" class="app" aria-label="Reef Raid"></main>
+<script>
+const R = (() => {
+// Reef Raid rules. 105 fish cards in 7 colors. Each card back shows three colors, and the fish on the front is one of them.
+const COLORS = [
+  { id: 'red', name: 'Red', hex: '#E5484D', mark: '●', ink: '#FFFFFF' },
+  { id: 'orange', name: 'Orange', hex: '#F2852B', mark: '▲', ink: '#2A1400' },
+  { id: 'yellow', name: 'Yellow', hex: '#F5C518', mark: '★', ink: '#2A2000' },
+  { id: 'green', name: 'Green', hex: '#3DBE6E', mark: '■', ink: '#062612' },
+  { id: 'blue', name: 'Blue', hex: '#3B8BEB', mark: '◆', ink: '#FFFFFF' },
+  { id: 'purple', name: 'Purple', hex: '#9B5DE5', mark: '♥', ink: '#FFFFFF' },
+  { id: 'pink', name: 'Pink', hex: '#F06AB2', mark: '✚', ink: '#2A0618' }
+];
+// clockwise around the table, starting at the near edge on the right
+const SEATS = ['nearR', 'nearL', 'left', 'farL', 'farR', 'right'];
+const LENGTHS = { quick: { name: 'Quick', n: () => 7 }, classic: { name: 'Classic', n: k => (k === 2 ? 15 : 10) }, long: { name: 'Long', n: () => 15 } };
+
+function shuffle(a, rnd) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+// every set of three colors appears three times, once with each of its colors on the front: 35 x 3 = 105 cards, 15 of each color
+function makeDeck(rnd) {
+  const d = []; let id = 0;
+  for (let a = 0; a < 7; a++) for (let b = a + 1; b < 7; b++) for (let c = b + 1; c < 7; c++) for (const f of [a, b, c]) d.push({ id: id++, c: f, back: [a, b, c] });
+  return shuffle(d, rnd);
+}
+
+// seats: [{ name, glyph, piece, seat }]
+function newGame(seats, len, rnd) {
+  rnd = rnd || Math.random;
+  const order = SEATS.filter(s => seats.some(p => p.seat === s)).map(s => seats.find(p => p.seat === s));
+  const deck = makeDeck(rnd);
+  const players = order.map(p => ({ name: p.name, glyph: p.glyph, piece: p.piece, seat: p.seat, tank: deck.splice(0, 4), score: [] }));
+  const goal = (LENGTHS[len] || LENGTHS.classic).n(players.length);
+  return { v: 1, players, deck, turn: Math.floor(rnd() * players.length), goal, len, phase: 'choose', last: null, winners: null, turns: 0 };
+}
+
+const top = g => g.deck[g.deck.length - 1] || null;
+const groups = tank => { const m = new Map(); for (const c of tank) m.set(c.c, (m.get(c.c) || 0) + 1); return [...m.entries()].sort((a, b) => a[0] - b[0]); };
+
+// the current player flips the top card onto tank t (their own to score, anyone else's to raid)
+function play(g, t) {
+  if (g.phase !== 'choose' || t < 0 || t >= g.players.length) return null;
+  const me = g.players[g.turn], them = g.players[t], card = g.deck.pop();
+  const match = them.tank.filter(c => c.c === card.c), keep = them.tank.filter(c => c.c !== card.c);
+  const ev = { who: g.turn, at: t, card, kind: t === g.turn ? 'score' : 'raid', n: 0 };
+  if (match.length) {
+    them.tank = keep; ev.n = match.length + 1;
+    if (ev.kind === 'score') me.score.push(...match, card); else me.tank.push(...match, card);
+  } else them.tank.push(card);
+  g.last = ev; g.turns++;
+  if (me.score.length >= g.goal) { g.phase = 'over'; g.winners = [g.turn]; ev.win = true; return ev; }
+  if (!g.deck.length) { g.phase = 'over'; g.winners = deckOutWinners(g); ev.deckOut = true; return ev; }
+  // with two players, a successful raid earns another turn
+  if (!(g.players.length === 2 && ev.kind === 'raid' && ev.n)) g.turn = (g.turn + 1) % g.players.length;
+  else ev.again = true;
+  return ev;
+}
+function deckOutWinners(g) {
+  const best = Math.max(...g.players.map(p => p.score.length));
+  let w = g.players.map((p, i) => i).filter(i => g.players[i].score.length === best);
+  if (w.length > 1) { const t = Math.max(...w.map(i => g.players[i].tank.length)); w = w.filter(i => g.players[i].tank.length === t); }
+  return w;
+}
+
+return { COLORS, SEATS, LENGTHS, makeDeck, newGame, top, groups, play, deckOutWinners };
+})();
+// Shared phone shell: player setup, hand-the-phone screens, rules, menu, sound, and saving.
+const Shell = (() => {
+  const PCOLORS = [
+    { name: 'Blue', hex: '#3B7BE0' }, { name: 'Orange', hex: '#F07A2A' }, { name: 'Green', hex: '#2FA66A' },
+    { name: 'Purple', hex: '#8E5BE0' }, { name: 'Pink', hex: '#E0559A' }, { name: 'Teal', hex: '#1E9EA8' }
+  ];
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const $ = s => document.querySelector(s);
+  function load(key, def) { try { const v = JSON.parse(localStorage.getItem(key)); return v === null || v === undefined ? def : v; } catch (e) { return def; } }
+  function save(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) { /* keep playing */ } }
+  const prefs = load('phone-games-prefs', { sound: true });
+  let ac = null;
+  function tone(f, d, type, v, delay) {
+    if (!prefs.sound) return;
+    try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume();
+      const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + (delay || 0);
+      o.type = type || 'sine'; o.frequency.value = f; g.gain.setValueAtTime(v || 0.1, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + d + 0.05); } catch (e) { /* no sound */ }
+  }
+  const sfx = {
+    tap: () => tone(700, 0.06, 'triangle', 0.06),
+    good: () => [659, 880].forEach((f, i) => tone(f, 0.14, 'triangle', 0.1, i * 0.08)),
+    bad: () => tone(200, 0.25, 'sine', 0.09),
+    win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.2, 'triangle', 0.1, i * 0.1)),
+    roll: () => { for (let i = 0; i < 6; i++) tone(200 + Math.random() * 300, 0.04, 'square', 0.03, i * 0.05); }
+  };
+  const dot = c => `<span class="dot" style="--c:${c}" aria-hidden="true"></span>`;
+  const chip = (p, extra, cur) => `<span class="chip${cur ? ' cur' : ''}">${dot(p.color)}${esc(p.name)}${p.bot && !/robot/i.test(p.name) ? ' (robot)' : ''}${extra !== undefined ? ` · <b>${extra}</b>` : ''}</span>`;
+  function say(t) { const el = $('#live'); if (el) el.textContent = t; }
+
+  // top bar with the game name, rules and menu
+  function bar(G) { return `<div class="bar"><h1>${esc(G.name)}</h1><button class="icon-btn" data-sh="rules">Rules</button><button class="icon-btn" data-sh="menu">Menu</button></div>`; }
+  function wire(G, handlers) {
+    document.querySelectorAll('[data-sh]').forEach(b => b.onclick = () => {
+      const a = b.dataset.sh;
+      if (a === 'rules') openSheet(G.rules + '<button class="btn go wide" data-close>Got it</button>');
+      if (a === 'menu') openSheet(`<h2>Menu</h2><button class="btn wide" data-m="sound">${prefs.sound ? 'Turn sound off' : 'Turn sound on'}</button><button class="btn wide" data-m="theme">Switch light or dark</button><button class="btn wide" data-m="new">New game (back to setup)</button><button class="btn go wide" data-close>Back to the game</button>`, m => {
+        if (m === 'sound') { prefs.sound = !prefs.sound; save('phone-games-prefs', prefs); }
+        if (m === 'theme') { const r = document.documentElement, dark = r.dataset.theme ? r.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; r.dataset.theme = dark ? 'light' : 'dark'; prefs.theme = r.dataset.theme; save('phone-games-prefs', prefs); }
+        if (m === 'new' && handlers && handlers.newGame) handlers.newGame();
+      });
+    });
+  }
+  function openSheet(html, onPick) {
+    let d = $('#sheet');
+    if (!d) { d = document.createElement('dialog'); d.id = 'sheet'; document.body.appendChild(d); }
+    d.innerHTML = `<div class="sheet">${html}</div>`;
+    d.querySelectorAll('[data-close]').forEach(b => b.onclick = () => d.close());
+    d.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { d.close(); onPick && onPick(b.dataset.m); });
+    if (d.showModal) d.showModal(); else d.setAttribute('open', '');
+  }
+
+  // setup: players (with optional robots) plus game options
+  function setup(G, onStart) {
+    const st = load(G.key + '-setup', null) || { players: G.defaultPlayers || [{ name: 'Player 1', bot: false }, { name: 'Player 2', bot: false }], opts: {} };
+    for (const o of G.options || []) if (st.opts[o.id] === undefined) st.opts[o.id] = o.def;
+    const app = $('#app');
+    function draw() {
+      const n = st.players.length;
+      const rows = st.players.map((p, i) => `<div class="prow">${dot(PCOLORS[i].hex)}<input aria-label="Player ${i + 1} name" maxlength="14" value="${esc(p.name)}" data-i="${i}">${G.bots ? `<button class="icon-btn" data-bot="${i}" aria-pressed="${p.bot}">${p.bot ? 'Robot' : 'Person'}</button>` : ''}${n > G.minP ? `<button class="icon-btn" data-del="${i}" aria-label="Remove ${esc(p.name)}">✕</button>` : ''}</div>`).join('');
+      const opts = (G.options || []).map(o => `<label class="field">${esc(o.label)}<div class="seg" role="group" aria-label="${esc(o.label)}">${o.choices.map(c => `<button data-opt="${o.id}" data-v="${c.v}" aria-pressed="${st.opts[o.id] === c.v}">${esc(c.label)}</button>`).join('')}</div></label>${o.note ? `<p class="muted">${esc(o.note(st.opts[o.id], n))}</p>` : ''}`).join('');
+      const humans = st.players.filter(p => !p.bot).length, ok = n >= G.minP && humans >= 1;
+      app.innerHTML = `${bar(G)}<p class="hero">${esc(G.name)}</p><p class="tag">${esc(G.tagline)}</p>
+        <div class="card" style="display:flex;flex-direction:column;gap:10px"><b>Players (${G.minP} to ${G.maxP})</b>${rows}
+        ${n < G.maxP ? `<div class="row"><button class="btn" data-add="0">Add a person</button>${G.bots ? '<button class="btn" data-add="1">Add a robot</button>' : ''}</div>` : ''}</div>
+        ${opts ? `<div class="card" style="display:flex;flex-direction:column;gap:12px">${opts}</div>` : ''}
+        <button class="btn go wide" data-start ${ok ? '' : 'disabled'}>${ok ? `Start with ${n} player${n === 1 ? '' : 's'}` : 'Add a person to play'}</button><div id="live" class="sr" aria-live="polite"></div>`;
+      wire(G);
+      app.querySelectorAll('input[data-i]').forEach(inp => inp.oninput = () => { st.players[inp.dataset.i].name = inp.value; save(G.key + '-setup', st); });
+      app.querySelectorAll('[data-bot]').forEach(b => b.onclick = () => { const p = st.players[b.dataset.bot]; p.bot = !p.bot; if (p.bot && /^Player \d$/.test(p.name)) p.name = 'Robot ' + (Number(b.dataset.bot) + 1); draw(); });
+      app.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { st.players.splice(Number(b.dataset.del), 1); draw(); });
+      app.querySelectorAll('[data-add]').forEach(b => b.onclick = () => { const bot = b.dataset.add === '1', k = st.players.length + 1; st.players.push({ name: bot ? `Robot ${k}` : `Player ${k}`, bot }); draw(); });
+      app.querySelectorAll('[data-opt]').forEach(b => b.onclick = () => { const o = G.options.find(x => x.id === b.dataset.opt); st.opts[o.id] = typeof o.def === 'number' ? Number(b.dataset.v) : b.dataset.v; draw(); });
+      const sb = app.querySelector('[data-start]');
+      if (sb) sb.onclick = () => {
+        st.players.forEach((p, i) => { p.name = (p.name || '').trim() || (p.bot ? `Robot ${i + 1}` : `Player ${i + 1}`); });
+        save(G.key + '-setup', st);
+        onStart(st.players.map((p, i) => ({ name: p.name, bot: !!p.bot, color: PCOLORS[i].hex, colorName: PCOLORS[i].name })), { ...st.opts });
+      };
+      save(G.key + '-setup', st);
+    }
+    draw();
+  }
+  // a full screen asking the group to hand the phone to someone, so private choices stay private
+  function pass(G, name, line, onGo, handlers) {
+    const app = $('#app');
+    app.innerHTML = `${bar(G)}<div class="pass"><p class="muted">Hand the phone to</p><p class="who">${esc(name)}</p>${line ? `<p class="muted">${esc(line)}</p>` : ''}<button class="btn go wide" data-go>I'm ${esc(name)}. Show me</button></div><div id="live" class="sr" aria-live="polite"></div>`;
+    wire(G, handlers); say(`Hand the phone to ${name}.`);
+    app.querySelector('[data-go]').onclick = () => { sfx.tap(); onGo(); };
+  }
+  function shuffle(a, rnd) { rnd = rnd || Math.random; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+  if (prefs.theme) document.documentElement.dataset.theme = prefs.theme;
+  if ('serviceWorker' in navigator && location.protocol === 'https:') addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+  return { PCOLORS, esc, $, load, save, sfx, tone, dot, chip, say, bar, wire, openSheet, setup, pass, shuffle, prefs };
+})();
+
+// Reef Raid for phones. Same rules (R) as the Board version, plus robots.
+const G = {
+  name: 'Reef Raid', key: 'reef-phone', tagline: 'Flip fish into your tank, or raid someone else\'s.',
+  minP: 2, maxP: 6, bots: true, defaultPlayers: [{ name: 'Player 1', bot: false }, { name: 'Robot 2', bot: true }],
+  options: [{ id: 'len', label: 'Game length', def: 'classic', choices: [{ v: 'quick', label: 'Quick' }, { v: 'classic', label: 'Classic' }, { v: 'long', label: 'Long' }],
+    note: (v, n) => `First to ${R.LENGTHS[v].n(n)} fish in their score pile wins.` }],
+  rules: `<h2>How to play Reef Raid</h2><ul>
+    <li>Every card has a fish on the front in one of seven colors. The back shows three colors, and the fish is one of them.</li>
+    <li>On your turn, look at the back of the top card and pick a tank to flip it onto: your own, or someone else's.</li>
+    <li>Your own tank: if the fish matches a color already there, you score that whole group plus the new card. If not, it stays in your tank.</li>
+    <li>Someone else's tank: if it matches, you raid the whole group plus the card into your own tank. If not, the card stays in their tank.</li>
+    <li>First to the goal in their score pile wins. With two players, a successful raid earns another turn.</li></ul>`
+};
+const { esc, $, sfx, chip, say } = Shell;
+let S = Shell.load(G.key + '-game', null), botT = null;
+function persist() { Shell.save(G.key + '-game', S); }
+function start(players, opts) {
+  const seats = players.map((p, i) => ({ name: p.name, bot: p.bot, seat: R.SEATS[i] }));
+  const g = R.newGame(seats, opts.len);
+  g.players.forEach((p, i) => { p.color = players[i].color; p.bot = players[i].bot; });
+  S = { g, players, opts, shown: null }; persist(); draw();
+}
+const fast = location.hash.includes('fast');
+const col = i => R.COLORS[i];
+const fishChip = (c, n, sm) => `<span class="fish${sm ? ' sm' : ''}" style="--c:${col(c).hex};--k:${col(c).ink}"><b aria-hidden="true">${col(c).mark}</b>${col(c).name}${n !== undefined ? ` ×${n}` : ''}</span>`;
+// robot: pick the tank with the best expected gain from the colors on the card back
+function botPick(g) {
+  const back = R.top(g).back, me = g.turn;
+  let best = me, bestV = -1;
+  g.players.forEach((p, t) => {
+    const counts = R.groups(p.tank).reduce((m, [c, n]) => (m[c] = n, m), {});
+    const ev = back.reduce((s, c) => s + (counts[c] ? (counts[c] + 1) : 0), 0) / 3;
+    const v = t === me ? ev * 1.15 : ev;
+    if (v > bestV) { bestV = v; best = t; }
+  });
+  return bestV > 0 ? best : me;
+}
+function draw() {
+  clearTimeout(botT);
+  const app = $('#app');
+  if (!S) return Shell.setup(G, start);
+  const g = S.g, me = g.players[g.turn], handlers = { newGame: () => { clearTimeout(botT); S = null; persist(); draw(); } };
+  const ev = S.shown;
+  let top = '';
+  if (ev) {
+    const who = g.players[ev.who].name, at = g.players[ev.at].name, own = ev.kind === 'score';
+    const res = ev.n ? (own ? `${esc(who)} scores ${ev.n} fish!` : `${esc(who)} raids ${ev.n} fish from ${esc(at)}!`) : (own ? `No match. It stays in ${esc(who)}'s tank.` : `No match. It stays in ${esc(at)}'s tank.`);
+    top = `<div class="card topcard"><p class="muted">${esc(who)} flipped onto ${own ? 'their own' : `${esc(at)}'s`} tank</p>${fishChip(ev.card.c)}<p class="flipres">${res}${ev.again ? ' Another turn!' : ''}</p>${g.phase === 'over' ? '' : `<button class="btn go wide" data-ok>${g.players[g.turn].bot ? 'OK' : `OK, ${esc(g.players[g.turn].name)}'s turn`}</button>`}</div>`;
+  } else if (g.phase !== 'over') {
+    const c = R.top(g);
+    top = `<div class="card topcard"><p class="muted">${Shell.dot(me.color)} <b>${esc(me.name)}</b>'s turn · ${g.deck.length} cards left · goal ${g.goal}</p><p>The next fish is one of:</p><div class="back">${c.back.map(x => fishChip(x)).join('')}</div><p class="muted">${me.bot ? `${esc(me.name)} is choosing…` : 'Tap a tank to flip it there.'}</p></div>`;
+  }
+  const tanks = g.players.map((p, t) => {
+    const groups = R.groups(p.tank), own = t === g.turn;
+    const btn = !ev && g.phase !== 'over' && !me.bot ? `<button class="btn ${own ? 'go' : ''} wide" data-play="${t}">${own ? 'Flip onto my tank (score)' : `Raid ${esc(p.name)}'s tank`}</button>` : '';
+    return `<div class="card tank${own && !ev ? ' cur' : ''}"><div class="hd">${Shell.dot(p.color)}${esc(p.name)}${p.bot && !/robot/i.test(p.name) ? ' (robot)' : ''}<span class="sc">Scored: <b>${p.score.length}</b></span></div><div class="fishes">${groups.length ? groups.map(([c, n]) => fishChip(c, n, true)).join('') : '<span class="empty">Empty tank</span>'}</div>${btn}</div>`;
+  }).join('');
+  let over = '';
+  if (g.phase === 'over') {
+    const ws = g.winners.map(i => esc(g.players[i].name));
+    over = `<p class="hero">${ws.length === 1 ? `${ws[0]} wins!` : `${ws.join(' and ')} tie!`}</p><div class="row"><button class="btn go" data-again>Play again</button><button class="btn" data-newp>New players</button></div>`;
+  }
+  app.innerHTML = `${Shell.bar(G)}${over}${top}<div class="tanks">${tanks}</div><div id="live" class="sr" aria-live="polite"></div>`;
+  Shell.wire(G, handlers);
+  const on = (sel, fn) => app.querySelectorAll(sel).forEach(b => b.onclick = () => fn(b));
+  on('[data-play]', b => doPlay(Number(b.dataset.play)));
+  on('[data-ok]', () => { S.shown = null; persist(); draw(); scrollTo(0, 0); });
+  on('[data-again]', () => start(S.players, S.opts));
+  on('[data-newp]', handlers.newGame);
+  if (g.phase !== 'over') {
+    if (ev && g.players[ev.who].bot && g.players[g.turn].bot) botT = setTimeout(() => { S.shown = null; persist(); draw(); }, fast ? 60 : 1600);
+    else if (!ev && me.bot) botT = setTimeout(() => doPlay(botPick(g)), fast ? 60 : 1100);
+  }
+}
+function doPlay(t) {
+  const g = S.g, ev = R.play(g, t); if (!ev) return;
+  S.shown = ev; (ev.n ? sfx.good : sfx.tap)(); if (ev.win || g.phase === 'over') sfx.win();
+  say(`It was ${col(ev.card.c).name}. ${ev.n ? `${ev.n} fish ${ev.kind === 'score' ? 'scored' : 'raided'}.` : 'No match.'}`);
+  persist(); draw();
+}
+window.Reef = { get S() { return S; } };
+draw();
+
+</script>
+</body>
+</html>
