@@ -131,13 +131,14 @@ function makeDeck(rnd) {
 }
 
 // seats: [{ name, glyph, piece, seat }]
-function newGame(seats, len, rnd) {
+// again: true gives a two-player raider another turn after a matching raid (the official 2-player rule)
+function newGame(seats, len, rnd, again) {
   rnd = rnd || Math.random;
   const order = SEATS.filter(s => seats.some(p => p.seat === s)).map(s => seats.find(p => p.seat === s));
   const deck = makeDeck(rnd);
   const players = order.map(p => ({ name: p.name, glyph: p.glyph, piece: p.piece, seat: p.seat, tank: deck.splice(0, 4), score: [] }));
   const goal = (LENGTHS[len] || LENGTHS.classic).n(players.length);
-  return { v: 1, players, deck, turn: Math.floor(rnd() * players.length), goal, len, phase: 'choose', last: null, winners: null, turns: 0 };
+  return { v: 1, players, deck, turn: Math.floor(rnd() * players.length), goal, len, again: !!again, phase: 'choose', last: null, winners: null, turns: 0 };
 }
 
 const top = g => g.deck[g.deck.length - 1] || null;
@@ -156,8 +157,8 @@ function play(g, t) {
   g.last = ev; g.turns++;
   if (me.score.length >= g.goal) { g.phase = 'over'; g.winners = [g.turn]; ev.win = true; return ev; }
   if (!g.deck.length) { g.phase = 'over'; g.winners = deckOutWinners(g); ev.deckOut = true; return ev; }
-  // with two players, a successful raid earns another turn
-  if (!(g.players.length === 2 && ev.kind === 'raid' && ev.n)) g.turn = (g.turn + 1) % g.players.length;
+  // with two players and the extra-turn option on, a successful raid earns another turn
+  if (!(g.again && g.players.length === 2 && ev.kind === 'raid' && ev.n)) g.turn = (g.turn + 1) % g.players.length;
   else ev.again = true;
   return ev;
 }
@@ -271,20 +272,22 @@ const G = {
   name: 'Reef Raid', key: 'reef-phone', tagline: 'Flip fish into your tank, or raid someone else\'s.',
   minP: 2, maxP: 6, bots: true, defaultPlayers: [{ name: 'Player 1', bot: false }, { name: 'Robot 2', bot: true }],
   options: [{ id: 'len', label: 'Game length', def: 'classic', choices: [{ v: 'quick', label: 'Quick' }, { v: 'classic', label: 'Classic' }, { v: 'long', label: 'Long' }],
-    note: (v, n) => `First to ${R.LENGTHS[v].n(n)} fish in their score pile wins.` }],
+    note: (v, n) => `First to ${R.LENGTHS[v].n(n)} fish in their score pile wins.` },
+    { id: 'again', label: 'Two players: extra turn after a raid?', def: 'off', choices: [{ v: 'off', label: 'No, turns always pass' }, { v: 'on', label: 'Yes, go again' }],
+      note: v => v === 'on' ? 'With two players, a raid that matches gives you another turn.' : 'Turns always pass to the next player.' }],
   rules: `<h2>How to play Reef Raid</h2><ul>
     <li>Every card has a fish on the front in one of seven colors. The back shows three colors, and the fish is one of them.</li>
     <li>On your turn, look at the back of the top card and pick a tank to flip it onto: your own, or someone else's.</li>
     <li>Your own tank: if the fish matches a color already there, you score that whole group plus the new card. If not, it stays in your tank.</li>
     <li>Someone else's tank: if it matches, you raid the whole group plus the card into your own tank. If not, the card stays in their tank.</li>
-    <li>First to the goal in their score pile wins. With two players, a successful raid earns another turn.</li></ul>`
+    <li>First to the goal in their score pile wins. With two players, you choose at setup whether a successful raid earns another turn.</li></ul>`
 };
 const { esc, $, sfx, chip, say } = Shell;
 let S = Shell.load(G.key + '-game', null), botT = null;
 function persist() { Shell.save(G.key + '-game', S); }
 function start(players, opts) {
   const seats = players.map((p, i) => ({ name: p.name, bot: p.bot, seat: R.SEATS[i] }));
-  const g = R.newGame(seats, opts.len);
+  const g = R.newGame(seats, opts.len, undefined, opts.again === 'on');
   g.players.forEach((p, i) => { p.color = players[i].color; p.bot = players[i].bot; });
   S = { g, players, opts, shown: null, aim: null }; persist(); draw();
 }

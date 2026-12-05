@@ -1,5 +1,5 @@
-// Reef Raid offline cache. Build 19c286b5
-const CACHE = 'reefraid-19c286b5';
+// Reef Raid offline cache. Build 1e6e92ea
+const CACHE = 'reefraid-1e6e92ea';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-512-maskable.png', './apple-touch-icon.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(ASSETS); }).then(function () { return self.skipWaiting(); }));
