@@ -96,6 +96,11 @@ table.res{width:100%;border-collapse:collapse} table.res th,table.res td{text-al
 .tank .empty{color:var(--muted)}
 .flipres{font-size:18px;font-weight:800;text-align:center}
 @media (min-width:700px){.tanks{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}}
+.tank{position:relative}
+.tank.aim{outline:4px dashed var(--accent);outline-offset:3px}
+.aimtag{position:absolute;top:-12px;right:12px;background:var(--accent);color:var(--accent-ink);font-weight:800;font-size:13px;border-radius:999px;padding:2px 10px}
+.back .miss{opacity:.4} .back .hit .fish{outline:3px solid var(--ink);outline-offset:2px}
+.back .hit .fish::after{content:"✓";margin-left:2px}
 
 </style>
 </head>
@@ -115,7 +120,7 @@ const COLORS = [
 ];
 // clockwise around the table, starting at the near edge on the right
 const SEATS = ['nearR', 'nearL', 'left', 'farL', 'farR', 'right'];
-const LENGTHS = { quick: { name: 'Quick', n: () => 7 }, classic: { name: 'Classic', n: k => (k === 2 ? 15 : 10) }, long: { name: 'Long', n: () => 15 } };
+const LENGTHS = { quick: { name: 'Quick', n: () => 7 }, classic: { name: 'Classic', n: k => (k === 2 ? 15 : 10) }, long: { name: 'Long', n: k => (k === 2 ? 20 : 15) } };
 
 function shuffle(a, rnd) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 // every set of three colors appears three times, once with each of its colors on the front: 35 x 3 = 105 cards, 15 of each color
@@ -281,7 +286,7 @@ function start(players, opts) {
   const seats = players.map((p, i) => ({ name: p.name, bot: p.bot, seat: R.SEATS[i] }));
   const g = R.newGame(seats, opts.len);
   g.players.forEach((p, i) => { p.color = players[i].color; p.bot = players[i].bot; });
-  S = { g, players, opts, shown: null }; persist(); draw();
+  S = { g, players, opts, shown: null, aim: null }; persist(); draw();
 }
 const fast = location.hash.includes('fast');
 const col = i => R.COLORS[i];
@@ -308,15 +313,16 @@ function draw() {
   if (ev) {
     const who = g.players[ev.who].name, at = g.players[ev.at].name, own = ev.kind === 'score';
     const res = ev.n ? (own ? `${esc(who)} scores ${ev.n} fish!` : `${esc(who)} raids ${ev.n} fish from ${esc(at)}!`) : (own ? `No match. It stays in ${esc(who)}'s tank.` : `No match. It stays in ${esc(at)}'s tank.`);
-    top = `<div class="card topcard"><p class="muted">${esc(who)} flipped onto ${own ? 'their own' : `${esc(at)}'s`} tank</p>${fishChip(ev.card.c)}<p class="flipres">${res}${ev.again ? ' Another turn!' : ''}</p>${g.phase === 'over' ? '' : `<button class="btn go wide" data-ok>${g.players[g.turn].bot ? 'OK' : `OK, ${esc(g.players[g.turn].name)}'s turn`}</button>`}</div>`;
+    top = `<div class="card topcard"><p class="muted">${esc(who)} flipped onto ${own ? 'their own' : `${esc(at)}'s`} tank. It could have been:</p><div class="back">${ev.card.back.map(x => `<span class="${x === ev.card.c ? 'hit' : 'miss'}">${fishChip(x)}</span>`).join('')}</div><p>It was <b>${col(ev.card.c).name}</b>.</p><p class="flipres">${res}${ev.again ? ' Another turn!' : ''}</p>${g.phase === 'over' ? '' : `<button class="btn go wide" data-ok>Next: ${esc(g.players[g.turn].name)}'s turn</button>`}</div>`;
   } else if (g.phase !== 'over') {
     const c = R.top(g);
-    top = `<div class="card topcard"><p class="muted">${Shell.dot(me.color)} <b>${esc(me.name)}</b>'s turn · ${g.deck.length} cards left · goal ${g.goal}</p><p>The next fish is one of:</p><div class="back">${c.back.map(x => fishChip(x)).join('')}</div><p class="muted">${me.bot ? `${esc(me.name)} is choosing…` : 'Tap a tank to flip it there.'}</p></div>`;
+    top = `<div class="card topcard"><p class="muted">${Shell.dot(me.color)} <b>${esc(me.name)}</b>'s turn · ${g.deck.length} cards left · goal ${g.goal}</p><p>The next fish is one of:</p><div class="back">${c.back.map(x => fishChip(x)).join('')}</div><p class="${me.bot && S.aim !== null && S.aim !== undefined ? 'flipres' : 'muted'}">${me.bot ? (S.aim !== null && S.aim !== undefined ? `${esc(me.name)} is flipping it onto ${S.aim === g.turn ? 'their own tank to score' : `${esc(g.players[S.aim].name)}'s tank to raid`}.` : `${esc(me.name)} is thinking…`) : 'Tap a tank to flip it there.'}</p></div>`;
   }
   const tanks = g.players.map((p, t) => {
     const groups = R.groups(p.tank), own = t === g.turn;
     const btn = !ev && g.phase !== 'over' && !me.bot ? `<button class="btn ${own ? 'go' : ''} wide" data-play="${t}">${own ? 'Flip onto my tank (score)' : `Raid ${esc(p.name)}'s tank`}</button>` : '';
-    return `<div class="card tank${own && !ev ? ' cur' : ''}"><div class="hd">${Shell.dot(p.color)}${esc(p.name)}${p.bot && !/robot/i.test(p.name) ? ' (robot)' : ''}<span class="sc">Scored: <b>${p.score.length}</b></span></div><div class="fishes">${groups.length ? groups.map(([c, n]) => fishChip(c, n, true)).join('') : '<span class="empty">Empty tank</span>'}</div>${btn}</div>`;
+    const tag = ev && ev.at === t ? 'Landed here' : (!ev && me.bot && S.aim === t ? 'Flipping here' : '');
+    return `<div class="card tank${own && !ev ? ' cur' : ''}${tag ? ' aim' : ''}">${tag ? `<span class="aimtag">${tag}</span>` : ''}<div class="hd">${Shell.dot(p.color)}${esc(p.name)}${p.bot && !/robot/i.test(p.name) ? ' (robot)' : ''}<span class="sc">Scored: <b>${p.score.length}</b></span></div><div class="fishes">${groups.length ? groups.map(([c, n]) => fishChip(c, n, true)).join('') : '<span class="empty">Empty tank</span>'}</div>${btn}</div>`;
   }).join('');
   let over = '';
   if (g.phase === 'over') {
@@ -331,13 +337,15 @@ function draw() {
   on('[data-again]', () => start(S.players, S.opts));
   on('[data-newp]', handlers.newGame);
   if (g.phase !== 'over') {
-    if (ev && g.players[ev.who].bot && g.players[g.turn].bot) botT = setTimeout(() => { S.shown = null; persist(); draw(); }, fast ? 60 : 1600);
-    else if (!ev && me.bot) botT = setTimeout(() => doPlay(botPick(g)), fast ? 60 : 1100);
+    if (!ev && me.bot) {
+      if (S.aim === null || S.aim === undefined) botT = setTimeout(() => { S.aim = botPick(g); persist(); draw(); }, fast ? 60 : 1800);
+      else botT = setTimeout(() => doPlay(S.aim), fast ? 60 : 2000);
+    }
   }
 }
 function doPlay(t) {
   const g = S.g, ev = R.play(g, t); if (!ev) return;
-  S.shown = ev; (ev.n ? sfx.good : sfx.tap)(); if (ev.win || g.phase === 'over') sfx.win();
+  S.shown = ev; S.aim = null; (ev.n ? sfx.good : sfx.tap)(); if (ev.win || g.phase === 'over') sfx.win();
   say(`It was ${col(ev.card.c).name}. ${ev.n ? `${ev.n} fish ${ev.kind === 'score' ? 'scored' : 'raided'}.` : 'No match.'}`);
   persist(); draw();
 }
